@@ -1,0 +1,24 @@
+name: SmartCraftWarehouse
+version: 1.4.1
+main: com.sagakenichi.smartcraft.SmartCraftPlugin
+api-version: '1.21'
+author: sagakenichi
+description: Search-only survival item crafting with coordinate-based storage management for Spigot 1.21.1.
+
+commands:
+  scraft:
+    description: Opens SmartCraft or crafts an item directly.
+    usage: /scraft [item] [amount]
+    aliases: [smartcraft]
+    permission: smartcraft.use
+
+permissions:
+  smartcraft.use:
+    description: Allows SmartCraft commands and GUI crafting.
+    default: true
+  smartcraft.storage:
+    description: Allows linking and managing personal storage chests.
+    default: true
+  smartcraft.admin:
+    description: Allows reloading the plugin and bypassing storage limits.
+    default: op
