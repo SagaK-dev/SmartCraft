@@ -1,0 +1,14 @@
+storage:
+  max-linked-chests: 32
+  selection-timeout-seconds: 60
+  skip-locked-chests: true
+  search-shulker-boxes: true
+
+craft:
+  max-request-amount: 2304
+  max-recursion-depth: 12
+
+gui:
+  home-title: "SmartCraft"
+  favorites-title: "SmartCraft お気に入り"
+  shift-click-amount: 64
