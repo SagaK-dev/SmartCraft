@@ -42,6 +42,8 @@ public final class CraftService {
         void stage(int slot, ItemStack original, int remaining);
 
         void commit();
+
+        void rollback();
     }
 
     /** One ordinary inventory slot. */
@@ -79,6 +81,11 @@ public final class CraftService {
         @Override
         public void commit() {
             inventory.setItem(slot, staged == null ? null : staged.clone());
+        }
+
+        @Override
+        public void rollback() {
+            inventory.setItem(slot, original.clone());
         }
     }
 
@@ -141,6 +148,11 @@ public final class CraftService {
             meta.setBlockState(shulkerBox);
             updatedContainer.setItemMeta(meta);
             parentInventory.setItem(parentSlot, updatedContainer);
+        }
+
+        @Override
+        public void rollback() {
+            parentInventory.setItem(parentSlot, originalContainer.clone());
         }
     }
 
@@ -304,8 +316,22 @@ public final class CraftService {
                 }
                 source.backing().stage(source.backingSlot(), source.original(), remaining[index]);
             }
-            for (SourceBacking backing : changed) {
-                backing.commit();
+            List<SourceBacking> attempted = new ArrayList<>();
+            try {
+                for (SourceBacking backing : changed) {
+                    // A storage write may modify its slot and then throw.
+                    attempted.add(backing);
+                    backing.commit();
+                }
+            } catch (RuntimeException failure) {
+                for (int index = attempted.size() - 1; index >= 0; index--) {
+                    try {
+                        attempted.get(index).rollback();
+                    } catch (RuntimeException restoreFailure) {
+                        if (restoreFailure != failure) failure.addSuppressed(restoreFailure);
+                    }
+                }
+                throw failure;
             }
         }
     }
@@ -375,8 +401,7 @@ public final class CraftService {
         try {
             plan.state().commitSources();
         } catch (RuntimeException exception) {
-            plugin.getLogger().warning("Could not commit SmartCraft sources: " + exception.getMessage());
-            return CraftOutcome.failure(ChatColor.RED + "素材の保存に失敗したため処理を中止しました。");
+            return sourceCommitFailure("craft", exception);
         }
 
         List<ItemStack> deliveries = normalizeStacks(plan.deliveries());
@@ -389,6 +414,16 @@ public final class CraftService {
                 ChatColor.GREEN + JapaneseItemNames.displayName(target) + "を作成して配送しました。" + batchNotice,
                 plan.producedTargetAmount()
         );
+    }
+
+    private CraftOutcome sourceCommitFailure(String operation, RuntimeException failure) {
+        boolean rollbackFailed = failure.getSuppressed().length != 0;
+        plugin.getLogger().log(rollbackFailed ? java.util.logging.Level.SEVERE : java.util.logging.Level.WARNING,
+                "SmartCraft " + operation + " source update failed; " +
+                        (rollbackFailed ? "rollback incomplete" : "attempted writes restored"), failure);
+        return CraftOutcome.failure(ChatColor.RED + (rollbackFailed
+                ? "素材の復元にも失敗しました。管理者に連絡してください。"
+                : "素材の保存に失敗したため処理を中止しました。"));
     }
 
     private CraftOutcome retrieveFromStorage(Player player, Material target, int requestedAmount) {
@@ -417,8 +452,7 @@ public final class CraftService {
         try {
             state.commitSources();
         } catch (RuntimeException exception) {
-            plugin.getLogger().warning("Could not commit SmartCraft retrieval: " + exception.getMessage());
-            return CraftOutcome.failure(ChatColor.RED + "倉庫の保存に失敗したため処理を中止しました。");
+            return sourceCommitFailure("retrieval", exception);
         }
 
         deliver(player, normalizeStacks(deliveries));

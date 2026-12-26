@@ -12,6 +12,7 @@ repositories {
 
 dependencies {
     compileOnly("org.spigotmc:spigot-api:1.21.1-R0.1-SNAPSHOT")
+    testImplementation("org.spigotmc:spigot-api:1.21.1-R0.1-SNAPSHOT")
 }
 
 java {
@@ -20,4 +21,15 @@ java {
 
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
+}
+
+
+val sourceCommitCheck by tasks.registering(JavaExec::class) {
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.sagakenichi.smartcraft.SourceCommitCheck")
+}
+
+tasks.check {
+    dependsOn(sourceCommitCheck)
 }
